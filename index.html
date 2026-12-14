@@ -297,9 +297,28 @@
           Nomor WhatsApp
           <input type="tel" name="wa" placeholder="08xxxxxxxxxx" required />
         </label>
-        <button type="submit" class="btn btn-block">Pesan via WhatsApp</button>
+        <button type="submit" class="btn btn-block">Lanjut ke Pembayaran QRIS</button>
         <p class="form-note">Jangan pernah kirim password atau OTP.</p>
       </form>
+
+      <div class="order-pay" id="order-pay" hidden>
+        <p class="pay-total">Total bayar <b id="pay-total"></b></p>
+        <div class="qris-box">
+          <img id="qris-img" src="assets/qris.png" alt="QRIS pembayaran JEY STORE" />
+          <div class="qris-missing" id="qris-missing" hidden>
+            <strong>QRIS belum terpasang</strong>
+            <p>Hubungi developer di WhatsApp untuk pembayaran.</p>
+          </div>
+        </div>
+        <p class="qris-merchant">WISNU PRAMUDYA · NMID: ID1024366461639</p>
+        <p class="form-note">
+          Scan pakai aplikasi apa saja yang mendukung QRIS: DANA, OVO, GoPay,
+          ShopeePay, LinkAja, BCA, BRI, BNI, Mandiri, dan semua bank/e-wallet
+          Indonesia. Masukkan nominal sesuai total di atas.
+        </p>
+        <button type="button" class="btn btn-block" id="pay-done">Saya sudah bayar</button>
+        <button type="button" class="btn btn-ghost btn-block" id="pay-back">Kembali</button>
+      </div>
 
       <div class="order-success" id="order-success" hidden>
         <p class="success-line">✓ Order dibuat. Key kamu:</p>

@@ -10,6 +10,11 @@ const CONFIG = {
   currency: "Rp",
   // PIN panel developer (unlimited key generator).
   devPin: "JEYDEV2026", // <<< GANTI PIN INI
+  // QRIS: taruh file gambar QRIS kamu di assets/qris.png
+  qris: {
+    merchant: "WISNU PRAMUDYA",
+    nmid: "ID1024366461639",
+  },
 };
 
 const PACKAGES = [
@@ -44,13 +49,7 @@ const PACKAGES = [
 ];
 
 const PAYMENTS = [
-  { name: "QRIS", note: "semua e-wallet" },
-  { name: "DANA", note: "transfer" },
-  { name: "OVO", note: "transfer" },
-  { name: "GoPay", note: "transfer" },
-  { name: "ShopeePay", note: "transfer" },
-  { name: "BCA", note: "bank transfer" },
-  { name: "BRI", note: "bank transfer" },
+  { name: "QRIS", note: "semua e-wallet & bank" },
 ];
 
 const STORAGE = {
@@ -175,6 +174,7 @@ function renderPayments() {
 /* ---------- order modal ---------- */
 let activePackage = null;
 let activeKey = null;
+let pendingOrder = null;
 
 function openOrder(id) {
   const pkg = PACKAGES.find((p) => p.id === id);
@@ -183,6 +183,7 @@ function openOrder(id) {
 
   activePackage = pkg;
   activeKey = null;
+  pendingOrder = null;
 
   $("#order-title").textContent = `Order ${pkg.dur}`;
   $("#order-summary").innerHTML = `
@@ -191,6 +192,7 @@ function openOrder(id) {
 
   $("#order-form").reset();
   $("#order-form").hidden = false;
+  $("#order-pay").hidden = true;
   $("#order-success").hidden = true;
 
   modal.hidden = false;
@@ -205,6 +207,7 @@ function closeOrder() {
   document.body.style.overflow = "";
   activePackage = null;
   activeKey = null;
+  pendingOrder = null;
 }
 
 function submitOrder(e) {
@@ -220,6 +223,17 @@ function submitOrder(e) {
   if (!nick) return toast("Nickname Free Fire wajib diisi.", "err");
   if (!validWa(wa)) return toast("Nomor WhatsApp tidak valid.", "err");
 
+  pendingOrder = { ffid, nick, wa: normalizeWa(wa) };
+
+  $("#pay-total").textContent = rupiah(activePackage.price);
+  $("#order-form").hidden = true;
+  $("#order-pay").hidden = false;
+  $("#order-pay").scrollIntoView({ block: "nearest" });
+}
+
+function completePayment() {
+  if (!activePackage || !pendingOrder) return;
+
   const pkgIndex = PACKAGES.indexOf(activePackage);
   const key = window.JeyKeys.generate(pkgIndex);
   activeKey = key;
@@ -229,32 +243,33 @@ function submitOrder(e) {
     key,
     dur: activePackage.dur,
     price: activePackage.price,
-    nick,
-    ffid,
-    wa: normalizeWa(wa),
+    nick: pendingOrder.nick,
+    ffid: pendingOrder.ffid,
+    wa: pendingOrder.wa,
     at: Date.now(),
   };
   addOrder(order);
   renderKeyList();
 
   const msg = [
-    `Halo ${CONFIG.brand}, saya mau order:`,
+    `Halo ${CONFIG.brand}, saya sudah BAYAR via QRIS:`,
     "",
     `Paket: ${activePackage.dur}`,
     `Harga: ${rupiah(activePackage.price)}`,
     `Key: ${key}`,
-    `ID FF: ${ffid}`,
-    `Nickname: ${nick}`,
-    `WA: ${order.wa}`,
+    `ID FF: ${pendingOrder.ffid}`,
+    `Nickname: ${pendingOrder.nick}`,
+    `WA: ${pendingOrder.wa}`,
     "",
-    "Mohon info pembayaran & pengerjaan ya. Terima kasih!",
+    "Saya lampirkan bukti pembayaran. Mohon diaktivasi ya, terima kasih!",
   ].join("\n");
 
   $("#order-key").textContent = key;
   $("#order-wa").href = waLink(msg);
-  $("#order-form").hidden = true;
+  $("#order-pay").hidden = true;
   $("#order-success").hidden = false;
   toast("Order dibuat. Key kamu sudah siap.", "ok");
+  pendingOrder = null;
 }
 
 /* ---------- key checker ---------- */
@@ -432,6 +447,19 @@ function setupMisc() {
   });
   $("#order-done")?.addEventListener("click", closeOrder);
   $("#order-copy")?.addEventListener("click", () => copyText(activeKey, "Key dicopy."));
+
+  // QRIS payment step
+  $("#pay-done")?.addEventListener("click", completePayment);
+  $("#pay-back")?.addEventListener("click", () => {
+    $("#order-pay").hidden = true;
+    $("#order-form").hidden = false;
+  });
+  const qrisImg = $("#qris-img");
+  qrisImg?.addEventListener("error", () => {
+    qrisImg.hidden = true;
+    const missing = $("#qris-missing");
+    if (missing) missing.hidden = false;
+  });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       closeOrder();

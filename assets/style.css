@@ -1233,3 +1233,51 @@ html { color-scheme: dark; }
 @media (prefers-reduced-motion: reduce) {
   .ticker-track, .hero h1 .grad { animation: none; }
 }
+
+/* =========================================================
+   QRIS PAYMENT STEP
+   ========================================================= */
+.order-pay {
+  display: grid;
+  gap: 14px;
+}
+.pay-total {
+  text-align: center;
+  font-size: 0.95rem;
+  color: var(--muted);
+  margin: 0;
+}
+.pay-total b {
+  display: block;
+  font-size: 1.6rem;
+  color: var(--text);
+  letter-spacing: -0.02em;
+}
+.qris-box {
+  background: #fff;
+  border-radius: 16px;
+  padding: 14px;
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+}
+.qris-box img {
+  width: 100%;
+  max-width: 300px;
+  display: block;
+  border-radius: 8px;
+}
+.qris-missing {
+  text-align: center;
+  color: #111;
+  padding: 10px;
+}
+.qris-missing strong { display: block; margin-bottom: 6px; }
+.qris-missing p { margin: 0; font-size: 0.85rem; }
+.qris-merchant {
+  text-align: center;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 0;
+}

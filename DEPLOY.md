@@ -41,3 +41,5 @@ Kalau mau `https://store.jeyclient.dev`:
   pembuatan & aktivasi key ke server.
 - Nomor WhatsApp ada di `assets/script.js` (`CONFIG.waNumber`).
 - PIN panel developer ada di `assets/script.js` (`CONFIG.devPin`).
+- QRIS pembayaran pakai gambar `assets/qris.png` (ganti kalau QRIS berubah).
+  Nama merchant & NMID ada di `CONFIG.qris` di `assets/script.js`.
