@@ -25,6 +25,7 @@ const PACKAGES = [
     price: 10000,
     desc: "Coba dulu, cocok buat ngecek feel panelnya.",
     popular: false,
+    maxDevices: 1,
   },
   {
     id: "3d",
@@ -33,6 +34,7 @@ const PACKAGES = [
     price: 20000,
     desc: "Pas buat main bareng squad akhir pekan.",
     popular: false,
+    maxDevices: 1,
   },
   {
     id: "7d",
@@ -41,6 +43,7 @@ const PACKAGES = [
     price: 30000,
     desc: "Paling laris. Seminggu full tanpa mikir ulang.",
     popular: true,
+    maxDevices: 1,
   },
   {
     id: "30d",
@@ -49,6 +52,7 @@ const PACKAGES = [
     price: 50000,
     desc: "Hemat maksimal, sebulan penuh santai.",
     popular: false,
+    maxDevices: 1,
   },
 ];
 
@@ -266,6 +270,7 @@ function renderPricing() {
       <span class="price-dur">${p.dur}</span>
       <div class="price-val">${rupiah(p.price)}<small>/paket</small></div>
       <p class="price-desc">${p.desc}</p>
+      <p class="price-device">Maks. ${p.maxDevices || 1} device</p>
       <button class="btn" type="button" data-order="${p.id}">Pesan Sekarang</button>
     </article>`
   ).join("");
@@ -305,7 +310,7 @@ function openOrder(id) {
 
   $("#order-title").textContent = `Order ${pkg.dur}`;
   $("#order-summary").innerHTML = `
-    <span>Paket <b>${pkg.dur}</b></span>
+    <span>Paket <b>${pkg.dur}</b> · maks. ${pkg.maxDevices || 1} device</span>
     <strong>${rupiah(pkg.price)}</strong>`;
 
   $("#order-form").reset();
