@@ -913,6 +913,76 @@ select {
 
 .key-item-actions button:hover { color: var(--text); border-color: var(--brand); }
 
+/* ---------- registry manager ---------- */
+.reg-filter {
+  display: flex;
+  gap: 6px;
+}
+
+.reg-filter button {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--muted);
+  font: 600 0.7rem var(--font-body);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+
+.reg-filter button:hover { color: var(--text); }
+
+.reg-filter button.active {
+  color: #0a0b10;
+  border-color: transparent;
+  background: linear-gradient(120deg, var(--brand), var(--brand-2));
+}
+
+.reg-badge {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
+}
+
+.reg-badge.on { color: var(--ok); border-color: rgba(53, 224, 138, 0.45); }
+.reg-badge.off { color: var(--brand); border-color: rgba(255, 77, 109, 0.5); }
+.reg-badge.expired { color: var(--brand-2); border-color: rgba(255, 138, 61, 0.45); }
+
+.reg-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.reg-meta .key-name.muted { color: var(--muted-2); font-style: italic; }
+
+.reg-edit {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--line-strong);
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.reg-edit label { font-size: 0.76rem; }
+
+.reg-edit-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.reg-edit-actions .btn { padding-block: 8px; }
+
 .empty {
   margin: 8px 0;
   font-size: 0.86rem;

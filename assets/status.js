@@ -44,6 +44,16 @@
     }
 
     const meta = metaOf(parsed.formatted);
+    if (meta.active === false) {
+      return {
+        ok: false,
+        html: `
+        <strong>Key nonaktif ✕</strong>
+        <p>Key ini dinonaktifkan admin. Hubungi WhatsApp JEY STORE kalau ini keliru.</p>
+        <p>Paket <b>${escapeHtml(pkg.dur)}</b>${meta.name ? ` · Nama: <b>${escapeHtml(meta.name)}</b>` : ""}</p>
+        <p class="key-code">${parsed.formatted}</p>`,
+      };
+    }
     const expiresAt = parsed.createdAt + (pkg.days || 1) * 86400000;
     const active = Date.now() < expiresAt;
 

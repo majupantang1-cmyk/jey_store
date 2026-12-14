@@ -222,7 +222,7 @@ function saveRegistry(map) {
 
 function registerKey(key, meta) {
   const reg = getRegistry();
-  reg[key] = { ...reg[key], ...meta, at: Date.now() };
+  reg[key] = { active: true, ...reg[key], ...meta, at: Date.now() };
   const entries = Object.entries(reg)
     .sort((a, b) => (b[1].at || 0) - (a[1].at || 0))
     .slice(0, MAX_REGISTRY);
@@ -231,6 +231,27 @@ function registerKey(key, meta) {
 
 function registryNames() {
   return [...new Set(Object.values(getRegistry()).map((r) => r.name).filter(Boolean))];
+}
+
+// Status lengkap sebuah key: aktif, nonaktif (admin), atau kedaluwarsa.
+function keyRecordStatus(key) {
+  const meta = getRegistry()[key] || {};
+  const parsed = window.JeyKeys ? window.JeyKeys.parse(key) : null;
+  const pkg = parsed && parsed.valid ? PACKAGES[parsed.packageIndex] || null : null;
+  const expiresAt =
+    parsed && parsed.valid && pkg ? parsed.createdAt + (pkg.days || 1) * 86400000 : null;
+  const expired = expiresAt != null && Date.now() >= expiresAt;
+  const disabled = meta.active === false;
+  return {
+    meta,
+    parsed,
+    pkg,
+    expiresAt,
+    expired,
+    disabled,
+    active: !disabled && !expired,
+    label: disabled ? "Nonaktif" : expired ? "Kedaluwarsa" : "Aktif",
+  };
 }
 
 /* ---------- render pricing ---------- */
@@ -269,6 +290,8 @@ let activePackage = null;
 let activeKey = null;
 let pendingOrder = null;
 let activeOrderCode = null;
+let editingKey = null;
+let regFilter = "all";
 
 function openOrder(id) {
   const pkg = PACKAGES.find((p) => p.id === id);
@@ -381,6 +404,11 @@ function activateKey(raw, input) {
 
   const pkg = PACKAGES[parsed.packageIndex];
   if (!pkg) return toast("Paket pada key tidak dikenali.", "err");
+
+  const rec = keyRecordStatus(parsed.formatted);
+  if (rec.disabled) return toast("Key ini sudah dinonaktifkan.", "err");
+  if (rec.expired) return toast("Key sudah kedaluwarsa.", "err");
+
   if (getOrders().some((o) => o.key === parsed.formatted)) {
     return toast("Key ini sudah pernah diaktifkan di perangkat ini.", "err");
   }
@@ -479,6 +507,17 @@ function checkKey(e) {
   const meta = getRegistry()[parsed.formatted] || {};
   const expiresAt = parsed.createdAt + (pkg.days || 1) * 86400000;
   const active = Date.now() < expiresAt;
+  const disabled = meta.active === false;
+
+  if (disabled) {
+    box.className = "key-result err";
+    box.innerHTML = `
+      <strong>Key nonaktif ✕</strong>
+      <p>Key ini dinonaktifkan oleh admin. Hubungi WhatsApp JEY STORE kalau ini keliru.</p>
+      <p>Paket <b>${pkg.dur}</b>${meta.name ? ` · Nama: <b>${escapeHtml(meta.name)}</b>` : ""}</p>
+      <p class="key-code">${parsed.formatted}</p>`;
+    return;
+  }
 
   box.className = `key-result ${active ? "ok" : "err"}`;
   box.innerHTML = `
@@ -503,11 +542,14 @@ function renderKeyList() {
 
   wrap.innerHTML = orders
     .map(
-      (o) => `
+      (o) => {
+        const rec = keyRecordStatus(o.key);
+        const badge = rec.disabled ? "off" : rec.expired ? "expired" : "on";
+        return `
     <div class="key-item">
       <div class="key-item-top">
         <span class="key-pkg">${o.dur}${o.maxDevices ? ` · max ${o.maxDevices}` : ""}</span>
-        <span class="key-date">${fmtDate(o.at)}</span>
+        <span class="reg-badge ${badge}">${rec.label}</span>
       </div>
       <code>${o.key}</code>
       ${o.name ? `<span class="key-name">${escapeHtml(o.name)}</span>` : ""}
@@ -516,7 +558,8 @@ function renderKeyList() {
         <button type="button" data-status="${o.key}">Status</button>
         <button type="button" data-del="${o.id}">Hapus</button>
       </div>
-    </div>`
+    </div>`;
+      }
     )
     .join("");
 }
@@ -615,7 +658,7 @@ function submitDevGenerate(e) {
   const keys = Array.from({ length: count }, () => window.JeyKeys.generate(pkgIndex, maxDev));
   const reg = getRegistry();
   keys.forEach((key) => {
-    reg[key] = { name, pkg: pkgIndex, maxDevices: maxDev, at: Date.now() };
+    reg[key] = { name, pkg: pkgIndex, maxDevices: maxDev, at: Date.now(), active: true };
   });
   saveRegistry(reg);
 
@@ -638,30 +681,71 @@ function renderDevRegistry() {
   if (!wrap) return;
 
   const entries = Object.entries(getRegistry()).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
+  const activeCount = entries.filter(([key]) => keyRecordStatus(key).active).length;
   const count = $("#dev-reg-count");
-  if (count) count.textContent = entries.length;
+  if (count) count.textContent = `${activeCount} aktif · ${entries.length} total`;
+
+  $("#dev-reg-filter")?.querySelectorAll("[data-filter]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.filter === regFilter);
+  });
 
   if (!entries.length) {
     wrap.innerHTML = `<p class="empty">Belum ada key terdaftar. Generate key dulu.</p>`;
     return;
   }
 
-  wrap.innerHTML = entries
+  const visible = entries.filter(([key]) => {
+    if (regFilter === "active") return keyRecordStatus(key).active;
+    if (regFilter === "inactive") return !keyRecordStatus(key).active;
+    return true;
+  });
+
+  if (!visible.length) {
+    wrap.innerHTML = `<p class="empty">Tidak ada key dengan filter ini.</p>`;
+    return;
+  }
+
+  wrap.innerHTML = visible
     .slice(0, 200)
     .map(([key, meta]) => {
       const pkg = PACKAGES[meta.pkg] || PACKAGES[0];
+      const rec = keyRecordStatus(key);
+      const badge = rec.disabled ? "off" : rec.expired ? "expired" : "on";
+      const editing = editingKey === key;
       return `
-    <div class="key-item">
+    <div class="key-item reg-item">
       <div class="key-item-top">
         <span class="key-pkg">${pkg.dur} · max ${meta.maxDevices || 1}</span>
-        <span class="key-date">${fmtDate(meta.at)}</span>
+        <span class="reg-badge ${badge}">${rec.label}</span>
       </div>
       <code>${key}</code>
-      ${meta.name ? `<span class="key-name">${escapeHtml(meta.name)}</span>` : ""}
+      <div class="reg-meta">
+        ${meta.name ? `<span class="key-name">${escapeHtml(meta.name)}</span>` : `<span class="key-name muted">Tanpa nama</span>`}
+        <span class="key-date">${fmtDate(meta.at)}</span>
+      </div>
       <div class="key-item-actions">
         <button type="button" data-reg-copy="${key}">Copy</button>
+        <button type="button" data-reg-edit="${key}">Edit</button>
+        <button type="button" data-reg-toggle="${key}">${rec.disabled ? "Aktifkan" : "Nonaktifkan"}</button>
         <button type="button" data-reg-del="${key}">Hapus</button>
       </div>
+      ${
+        editing
+          ? `<form class="reg-edit" data-reg-form="${key}">
+        <label>Nama key
+          <input type="text" name="name" value="${escapeHtml(meta.name || "")}" placeholder="contoh: JEY•Kaku" autocomplete="off" />
+        </label>
+        <label>Max device (catatan)
+          <input type="number" name="maxdev" min="1" max="32" step="1" value="${meta.maxDevices || 1}" />
+        </label>
+        <p class="field-hint">Max device asli tertanam di key. Untuk limit baru, generate key baru.</p>
+        <div class="reg-edit-actions">
+          <button type="submit" class="btn btn-sm">Simpan</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-reg-cancel>Batal</button>
+        </div>
+      </form>`
+          : ""
+      }
     </div>`;
     })
     .join("");
@@ -673,15 +757,70 @@ function devRegistryClick(e) {
     copyText(copyBtn.dataset.regCopy, "Key dicopy.");
     return;
   }
+
+  const editBtn = e.target.closest("[data-reg-edit]");
+  if (editBtn) {
+    editingKey = editingKey === editBtn.dataset.regEdit ? null : editBtn.dataset.regEdit;
+    renderDevRegistry();
+    return;
+  }
+
+  if (e.target.closest("[data-reg-cancel]")) {
+    editingKey = null;
+    renderDevRegistry();
+    return;
+  }
+
+  const toggleBtn = e.target.closest("[data-reg-toggle]");
+  if (toggleBtn) {
+    const key = toggleBtn.dataset.regToggle;
+    const reg = getRegistry();
+    if (!reg[key]) return;
+    const nextActive = reg[key].active === false;
+    reg[key] = { ...reg[key], active: nextActive, updatedAt: Date.now() };
+    saveRegistry(reg);
+    renderDevRegistry();
+    toast(nextActive ? "Key diaktifkan." : "Key dinonaktifkan.", "ok");
+    return;
+  }
+
   const delBtn = e.target.closest("[data-reg-del]");
   if (delBtn) {
     const reg = getRegistry();
     delete reg[delBtn.dataset.regDel];
     saveRegistry(reg);
+    if (editingKey === delBtn.dataset.regDel) editingKey = null;
     renderDevRegistry();
     renderNameList();
     toast("Key dihapus dari daftar.");
   }
+}
+
+function devRegistrySubmit(e) {
+  const form = e.target.closest("[data-reg-form]");
+  if (!form) return;
+  e.preventDefault();
+
+  const key = form.dataset.regForm;
+  const reg = getRegistry();
+  const meta = reg[key];
+  if (!meta) return;
+
+  const name = (form.elements.namedItem("name")?.value || "").trim();
+  const maxDev = Math.max(1, Math.min(32, parseInt(form.elements.namedItem("maxdev")?.value, 10) || 1));
+  reg[key] = { ...meta, name, maxDevices: maxDev, updatedAt: Date.now() };
+  saveRegistry(reg);
+  editingKey = null;
+  renderDevRegistry();
+  renderNameList();
+  toast("Key diperbarui.", "ok");
+}
+
+function devRegistryFilter(e) {
+  const btn = e.target.closest("[data-filter]");
+  if (!btn) return;
+  regFilter = btn.dataset.filter;
+  renderDevRegistry();
 }
 
 function logoutDev() {
@@ -804,6 +943,8 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#dev-download")?.addEventListener("click", downloadKeys);
   $("#dev-logout")?.addEventListener("click", logoutDev);
   $("#dev-reg-list")?.addEventListener("click", devRegistryClick);
+  $("#dev-reg-list")?.addEventListener("submit", devRegistrySubmit);
+  $("#dev-reg-filter")?.addEventListener("click", devRegistryFilter);
 
   // klaim key dari admin
   $("#claim-form")?.addEventListener("submit", claimKey);
