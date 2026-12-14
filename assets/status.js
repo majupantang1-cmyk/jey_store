@@ -44,6 +44,16 @@
     }
 
     const meta = metaOf(parsed.formatted);
+    if (meta.banned === true) {
+      return {
+        ok: false,
+        html: `
+        <strong>Key diblokir (banned) ✕</strong>
+        <p>Key ini diblokir admin${meta.banReason ? `: ${escapeHtml(meta.banReason)}` : ""}. Hubungi WhatsApp JEY STORE kalau ini keliru.</p>
+        <p>Paket <b>${escapeHtml(pkg.dur)}</b>${meta.name ? ` · Nama: <b>${escapeHtml(meta.name)}</b>` : ""}</p>
+        <p class="key-code">${parsed.formatted}</p>`,
+      };
+    }
     if (meta.active === false) {
       return {
         ok: false,
@@ -62,7 +72,7 @@
       html: `
         <strong>${active ? "Key aktif ✓" : "Key kedaluwarsa ✕"}</strong>
         <p>Paket <b>${escapeHtml(pkg.dur)}</b> · ${rupiah(pkg.price)}</p>
-        <p>Max device: <b>${parsed.maxDevices}</b>${meta.name ? ` · Nama: <b>${escapeHtml(meta.name)}</b>` : ""}</p>
+        <p>Max device: <b>${parsed.maxDevices || "Unlimited"}</b>${meta.name ? ` · Nama: <b>${escapeHtml(meta.name)}</b>` : ""}</p>
         <p>Dibuat ${fmtDate(parsed.createdAt)} · ${
           active ? `berlaku s/d ${fmtDate(expiresAt)}` : `berakhir ${fmtDate(expiresAt)}`
         }</p>

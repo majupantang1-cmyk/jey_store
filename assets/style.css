@@ -922,9 +922,20 @@ select {
 
 .key-item-actions button:hover { color: var(--text); border-color: var(--brand); }
 
+.check-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.check-line input { width: auto; accent-color: var(--brand); }
+
 /* ---------- registry manager ---------- */
 .reg-filter {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 

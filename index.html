@@ -398,8 +398,12 @@
           </label>
           <label>
             Max device
-            <input type="number" name="maxdev" min="1" max="32" step="1" value="1" />
-            <span class="field-hint">Khusus developer (1–32). Key jualan normal maks. 1 device.</span>
+            <input type="number" name="maxdev" min="1" max="31" step="1" value="1" />
+            <span class="field-hint">Khusus developer (1–31). Key jualan normal maks. 1 device.</span>
+          </label>
+          <label class="check-line">
+            <input type="checkbox" name="unlimited" />
+            Unlimited device (khusus developer)
           </label>
           <label>
             Jumlah key
@@ -431,8 +435,26 @@
             <button type="button" data-filter="all" class="active">Semua</button>
             <button type="button" data-filter="active">Aktif</button>
             <button type="button" data-filter="inactive">Nonaktif</button>
+            <button type="button" data-filter="banned">Banned</button>
+            <button type="button" data-filter="expired">Kedaluwarsa</button>
           </div>
           <div class="key-list" id="dev-reg-list"></div>
+        </div>
+
+        <div class="dev-registry">
+          <div class="key-head">
+            <h4>Order Menunggu</h4>
+            <span class="dev-tag" id="dev-pending-count">0</span>
+          </div>
+          <div class="key-list" id="dev-pending-list"></div>
+        </div>
+
+        <div class="dev-registry">
+          <div class="key-head">
+            <h4>Order Selesai</h4>
+            <span class="dev-tag" id="dev-orders-count">0</span>
+          </div>
+          <div class="key-list" id="dev-orders-list"></div>
         </div>
       </div>
     </div>

@@ -22,6 +22,9 @@
   const RAW_LEN = PAYLOAD_LEN + CHECK_LEN; // 16
   const CHECK_SPACE = 32 ** CHECK_LEN;
 
+  // Max device 1 char: index 0..30 = 1..31 device, index 31 = unlimited.
+  const UNLIMITED_IDX = 31;
+
   function encodeNum(n, len) {
     let out = "";
     for (let i = 0; i < len; i++) {
@@ -72,7 +75,9 @@
     const pkg = ALPHABET[packageIndex % 32];
     const days = Math.floor(Date.now() / 86400000) % 32 ** 5;
     const time = encodeNum(days, 5);
-    const dev = ALPHABET[Math.max(0, Math.min(31, (parseInt(maxDevices, 10) || 1) - 1))];
+    const n = parseInt(maxDevices, 10) || 1;
+    const devIdx = n > 31 ? UNLIMITED_IDX : Math.max(0, Math.min(30, n - 1));
+    const dev = ALPHABET[devIdx];
     const nonce = randomChars(4);
     const payload = pkg + time + dev + nonce;
     return format(payload + checkChars(payload));
@@ -98,10 +103,13 @@
       return { valid: false, reason: "Key tidak valid atau sudah diubah." };
     }
 
+    const devIdx = ALPHABET.indexOf(payload[6]);
+    const unlimitedDevice = devIdx === UNLIMITED_IDX;
     return {
       valid: true,
       packageIndex: ALPHABET.indexOf(payload[0]),
-      maxDevices: ALPHABET.indexOf(payload[6]) + 1,
+      maxDevices: unlimitedDevice ? null : devIdx + 1,
+      unlimitedDevice,
       nonce: payload.slice(7),
       createdAt: decodeNum(payload.slice(1, 6)) * 86400000,
       raw,
