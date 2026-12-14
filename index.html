@@ -30,6 +30,7 @@
         <a href="#cara-order">Cara Order</a>
         <a href="#reseller">Reseller</a>
         <a href="#key">Key</a>
+        <a href="status.html">Cek Status</a>
         <a href="#faq">FAQ</a>
       </nav>
       <a href="#harga" class="btn btn-sm">Order Sekarang</a>
@@ -43,7 +44,7 @@
       <h1>Panel Cheat <span class="grad">Free Fire</span><br />Premium &amp; Anti Ribet</h1>
       <p class="hero-sub">
         Aktivasi cepat, harga bersahabat, support ramah 24/7.
-        Pilih paket, isi ID, bayar — langsung diproses.
+        Pilih paket, isi ID, bayar QRIS — key dikirim setelah pembayaran dikonfirmasi.
       </p>
       <div class="hero-cta">
         <a href="#harga" class="btn">Lihat Harga</a>
@@ -64,13 +65,13 @@
         <span>SUPPORT 24/7</span><i>✦</i>
         <span>OPEN RESELLER</span><i>✦</i>
         <span>HARGA RESELLER</span><i>✦</i>
-        <span>KEY OTOMATIS</span><i>✦</i>
+        <span>KEY SETELAH BAYAR</span><i>✦</i>
         <span>BAYAR QRIS / E-WALLET</span><i>✦</i>
         <span>AKTIVASI INSTAN</span><i>✦</i>
         <span>SUPPORT 24/7</span><i>✦</i>
         <span>OPEN RESELLER</span><i>✦</i>
         <span>HARGA RESELLER</span><i>✦</i>
-        <span>KEY OTOMATIS</span><i>✦</i>
+        <span>KEY SETELAH BAYAR</span><i>✦</i>
         <span>BAYAR QRIS / E-WALLET</span><i>✦</i>
       </div>
     </div>
@@ -110,7 +111,7 @@
         <div class="step">
           <span class="step-num">04</span>
           <h3>Aktif</h3>
-          <p>Panel langsung dikirim &amp; diaktifkan.</p>
+          <p>Setelah dana masuk, admin kirim key &amp; panel diaktifkan.</p>
         </div>
       </div>
     </section>
@@ -193,12 +194,12 @@
     <section class="section container" id="key">
       <div class="section-head">
         <h2>Cek &amp; Kelola <span class="grad">Key</span></h2>
-        <p>Key otomatis dibuat setiap order. Simpan, cek, atau akses panel developer.</p>
+        <p>Key diberikan setelah pembayaran dikonfirmasi. Cek status, simpan, atau akses panel developer.</p>
       </div>
       <div class="key-wrap">
         <div class="card key-card">
           <h3>Cek Key</h3>
-          <p class="form-sub">Tempel key kamu untuk melihat paket &amp; statusnya.</p>
+          <p class="form-sub">Tempel key kamu untuk melihat paket, max device &amp; status aktifnya.</p>
           <form id="check-form" class="key-row" novalidate>
             <input type="text" id="key-input" name="key" placeholder="JEY-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" />
             <button class="btn" type="submit">Cek</button>
@@ -213,6 +214,16 @@
           </div>
           <p class="form-sub">Riwayat key yang kamu buat di perangkat ini.</p>
           <div class="key-list" id="key-list"></div>
+        </div>
+
+        <div class="card key-card key-activate">
+          <h3>Aktifkan Key</h3>
+          <p class="form-sub">Sudah dapat key dari admin? Masukkan di sini untuk mengaktifkan &amp; menyimpannya di perangkat ini.</p>
+          <form id="activate-form" class="key-row" novalidate>
+            <input type="text" id="activate-key" name="key" placeholder="JEY-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" />
+            <button class="btn" type="submit">Aktifkan</button>
+          </form>
+          <div class="key-result" id="activate-result" hidden></div>
         </div>
       </div>
     </section>
@@ -238,7 +249,7 @@
         </details>
         <details>
           <summary>Di mana saya dapat key?</summary>
-          <p>Key otomatis dibuat setelah kamu isi form order. Simpan key tersebut dan kirim ke WhatsApp kami untuk proses aktivasi setelah pembayaran.</p>
+          <p>Setelah kamu bayar QRIS, kirim bukti pembayaran ke WhatsApp kami. Admin cek dana masuk, lalu mengirim key ke kamu. Key bisa diaktifkan dan dicek di bagian Key atau halaman Cek Status.</p>
         </details>
         <details>
           <summary>Apakah key bisa dicek ulang?</summary>
@@ -266,6 +277,7 @@
         <a href="#harga">Harga</a>
         <a href="#reseller">Reseller</a>
         <a href="#key">Key</a>
+        <a href="status.html">Cek Status</a>
         <a href="#faq">FAQ</a>
       </nav>
     </div>
@@ -303,6 +315,7 @@
 
       <div class="order-pay" id="order-pay" hidden>
         <p class="pay-total">Total bayar <b id="pay-total"></b></p>
+        <p class="pay-unique" id="pay-unique"></p>
         <div class="qris-box">
           <img id="qris-img" src="assets/qris.png" alt="QRIS pembayaran JEY STORE" />
           <div class="qris-missing" id="qris-missing" hidden>
@@ -314,20 +327,41 @@
         <p class="form-note">
           Scan pakai aplikasi apa saja yang mendukung QRIS: DANA, OVO, GoPay,
           ShopeePay, LinkAja, BCA, BRI, BNI, Mandiri, dan semua bank/e-wallet
-          Indonesia. Masukkan nominal sesuai total di atas.
+          Indonesia. Masukkan nominal <b>persis</b> sesuai total di atas.
         </p>
         <button type="button" class="btn btn-block" id="pay-done">Saya sudah bayar</button>
         <button type="button" class="btn btn-ghost btn-block" id="pay-back">Kembali</button>
       </div>
 
+      <div class="order-pending" id="order-pending" hidden>
+        <p class="pending-badge">⏳ Menunggu konfirmasi pembayaran</p>
+        <p class="form-note">
+          Kode order: <b id="pending-code"></b><br />
+          Key baru diberikan <b>setelah dana masuk</b> dan dikonfirmasi admin.
+          Kirim bukti bayar ke WhatsApp, lalu key dikirim balik ke kamu.
+        </p>
+        <p class="pending-status">Status: <b id="pending-status">menunggu dana masuk</b></p>
+        <a class="btn btn-block" id="pending-wa" href="#" target="_blank" rel="noopener">Kirim Bukti ke WhatsApp</a>
+        <a class="status-link" id="pending-status-link" href="status.html">Cek status order &amp; key →</a>
+        <div class="claim-box">
+          <p class="form-sub">Sudah dapat key dari admin? Masukkan di sini:</p>
+          <form id="claim-form" novalidate>
+            <input type="text" name="key" id="claim-key" placeholder="JEY-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" />
+            <button class="btn" type="submit">Aktifkan</button>
+          </form>
+        </div>
+        <button type="button" class="btn btn-ghost btn-block" id="pending-done">Tutup</button>
+      </div>
+
       <div class="order-success" id="order-success" hidden>
-        <p class="success-line">✓ Order dibuat. Key kamu:</p>
+        <p class="success-line">✓ Key kamu sudah aktif:</p>
         <div class="key-box">
           <code id="order-key"></code>
           <button type="button" class="key-copy" id="order-copy">Copy</button>
         </div>
         <p class="form-note">Simpan key ini. Kirim juga ke WhatsApp supaya pesanan diproses.</p>
         <a class="btn btn-block" id="order-wa" href="#" target="_blank" rel="noopener">Kirim ke WhatsApp</a>
+        <a class="status-link" id="order-status" href="status.html">Cek status key →</a>
         <button type="button" class="btn btn-ghost btn-block" id="order-done">Selesai</button>
       </div>
     </div>
@@ -358,9 +392,27 @@
             <select name="pkg" id="dev-pkg"></select>
           </label>
           <label>
+            Nama (list name)
+            <input type="text" name="name" list="dev-name-list" placeholder="contoh: JEY•Kaku" autocomplete="off" />
+            <datalist id="dev-name-list"></datalist>
+          </label>
+          <label>
+            Max device
+            <input type="number" name="maxdev" min="1" max="32" step="1" value="1" />
+            <span class="field-hint">1–32 device per key.</span>
+          </label>
+          <label>
             Jumlah key
             <input type="number" name="count" min="1" max="5000" step="1" value="10" />
           </label>
+          <label>
+            Key input (opsional)
+            <input type="text" name="keyin" placeholder="JEY-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" />
+          </label>
+          <p class="form-note">
+            Isi Key input untuk mendaftarkan key yang sudah ada dengan nama di atas
+            (max device mengikuti key). Kosongkan untuk generate key baru.
+          </p>
           <button type="submit" class="btn btn-block">Generate Key</button>
         </form>
         <textarea id="dev-output" readonly placeholder="Hasil generate muncul di sini..." spellcheck="false"></textarea>
@@ -368,6 +420,14 @@
           <button type="button" class="btn btn-sm" id="dev-copy">Copy Semua</button>
           <button type="button" class="btn btn-ghost btn-sm" id="dev-download">Download .txt</button>
           <button type="button" class="btn btn-ghost btn-sm" id="dev-logout">Keluar</button>
+        </div>
+
+        <div class="dev-registry">
+          <div class="key-head">
+            <h4>Daftar Key</h4>
+            <span class="dev-tag" id="dev-reg-count">0</span>
+          </div>
+          <div class="key-list" id="dev-reg-list"></div>
         </div>
       </div>
     </div>

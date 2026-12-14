@@ -21,6 +21,7 @@ const PACKAGES = [
   {
     id: "1d",
     dur: "1 Hari",
+    days: 1,
     price: 10000,
     desc: "Coba dulu, cocok buat ngecek feel panelnya.",
     popular: false,
@@ -28,6 +29,7 @@ const PACKAGES = [
   {
     id: "3d",
     dur: "3 Hari",
+    days: 3,
     price: 20000,
     desc: "Pas buat main bareng squad akhir pekan.",
     popular: false,
@@ -35,6 +37,7 @@ const PACKAGES = [
   {
     id: "7d",
     dur: "7 Hari",
+    days: 7,
     price: 30000,
     desc: "Paling laris. Seminggu full tanpa mikir ulang.",
     popular: true,
@@ -42,6 +45,7 @@ const PACKAGES = [
   {
     id: "30d",
     dur: "30 Hari",
+    days: 30,
     price: 50000,
     desc: "Hemat maksimal, sebulan penuh santai.",
     popular: false,
@@ -54,10 +58,14 @@ const PAYMENTS = [
 
 const STORAGE = {
   orders: "jey_orders_v1",
+  pending: "jey_pending_v1",
+  registry: "jey_registry_v1",
   devSession: "jey_dev_session",
 };
 
 const MAX_SAVED_KEYS = 100;
+const MAX_PENDING = 50;
+const MAX_REGISTRY = 300;
 
 /* ---------- helpers ---------- */
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -65,6 +73,49 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 const rupiah = (n) => `${CONFIG.currency}${n.toLocaleString("id-ID")}`;
 const digits = (s) => String(s).replace(/\D/g, "");
+
+const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function randomCode(len = 6) {
+  const bytes = new Uint8Array(len);
+  if (window.crypto?.getRandomValues) {
+    window.crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
+  }
+  return Array.from({ length: len }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join("");
+}
+
+function newOrderCode() {
+  return "ORD-" + randomCode(6);
+}
+
+function fmtDate(ts) {
+  if (!ts) return "-";
+  return new Date(ts).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function escapeHtml(str) {
+  return String(str || "").replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
+}
+
+function readList(storageKey) {
+  try {
+    const list = JSON.parse(localStorage.getItem(storageKey) || "[]");
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeList(storageKey, list, max) {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(list.slice(0, max)));
+  } catch {
+    /* storage penuh / private mode */
+  }
+}
 
 function waLink(message) {
   return `https://wa.me/${CONFIG.waNumber}?text=${encodeURIComponent(message)}`;
@@ -118,26 +169,68 @@ function normalizeWa(v) {
 
 /* ---------- local key history ---------- */
 function getOrders() {
-  try {
-    const list = JSON.parse(localStorage.getItem(STORAGE.orders) || "[]");
-    return Array.isArray(list) ? list : [];
-  } catch {
-    return [];
-  }
+  return readList(STORAGE.orders);
 }
 
 function saveOrders(list) {
-  try {
-    localStorage.setItem(STORAGE.orders, JSON.stringify(list.slice(0, MAX_SAVED_KEYS)));
-  } catch {
-    /* storage penuh / private mode */
-  }
+  writeList(STORAGE.orders, list, MAX_SAVED_KEYS);
 }
 
 function addOrder(order) {
   const list = getOrders();
   list.unshift(order);
   saveOrders(list);
+}
+
+/* ---------- pending orders (menunggu konfirmasi) ---------- */
+function getPending() {
+  return readList(STORAGE.pending);
+}
+
+function addPending(order) {
+  const list = getPending();
+  list.unshift(order);
+  writeList(STORAGE.pending, list, MAX_PENDING);
+}
+
+function findPending(code) {
+  return getPending().find((p) => p.code === code) || null;
+}
+
+function updatePending(code, patch) {
+  const list = getPending().map((p) => (p.code === code ? { ...p, ...patch } : p));
+  writeList(STORAGE.pending, list, MAX_PENDING);
+}
+
+/* ---------- registry key (nama & metadata di perangkat developer) ---------- */
+function getRegistry() {
+  try {
+    const map = JSON.parse(localStorage.getItem(STORAGE.registry) || "{}");
+    return map && typeof map === "object" ? map : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveRegistry(map) {
+  try {
+    localStorage.setItem(STORAGE.registry, JSON.stringify(map));
+  } catch {
+    /* storage penuh / private mode */
+  }
+}
+
+function registerKey(key, meta) {
+  const reg = getRegistry();
+  reg[key] = { ...reg[key], ...meta, at: Date.now() };
+  const entries = Object.entries(reg)
+    .sort((a, b) => (b[1].at || 0) - (a[1].at || 0))
+    .slice(0, MAX_REGISTRY);
+  saveRegistry(Object.fromEntries(entries));
+}
+
+function registryNames() {
+  return [...new Set(Object.values(getRegistry()).map((r) => r.name).filter(Boolean))];
 }
 
 /* ---------- render pricing ---------- */
@@ -175,6 +268,7 @@ function renderPayments() {
 let activePackage = null;
 let activeKey = null;
 let pendingOrder = null;
+let activeOrderCode = null;
 
 function openOrder(id) {
   const pkg = PACKAGES.find((p) => p.id === id);
@@ -184,6 +278,7 @@ function openOrder(id) {
   activePackage = pkg;
   activeKey = null;
   pendingOrder = null;
+  activeOrderCode = null;
 
   $("#order-title").textContent = `Order ${pkg.dur}`;
   $("#order-summary").innerHTML = `
@@ -193,6 +288,7 @@ function openOrder(id) {
   $("#order-form").reset();
   $("#order-form").hidden = false;
   $("#order-pay").hidden = true;
+  $("#order-pending").hidden = true;
   $("#order-success").hidden = true;
 
   modal.hidden = false;
@@ -208,6 +304,7 @@ function closeOrder() {
   activePackage = null;
   activeKey = null;
   pendingOrder = null;
+  activeOrderCode = null;
 }
 
 function submitOrder(e) {
@@ -224,52 +321,137 @@ function submitOrder(e) {
   if (!validWa(wa)) return toast("Nomor WhatsApp tidak valid.", "err");
 
   pendingOrder = { ffid, nick, wa: normalizeWa(wa) };
+  activeOrderCode = newOrderCode();
 
   $("#pay-total").textContent = rupiah(activePackage.price);
+  $("#pay-unique").textContent = `Kode order: ${activeOrderCode} · cantumkan di berita transfer`;
   $("#order-form").hidden = true;
   $("#order-pay").hidden = false;
   $("#order-pay").scrollIntoView({ block: "nearest" });
 }
 
-function completePayment() {
-  if (!activePackage || !pendingOrder) return;
-
-  const pkgIndex = PACKAGES.indexOf(activePackage);
-  const key = window.JeyKeys.generate(pkgIndex);
-  activeKey = key;
+// Pembayaran TIDAK langsung memberi key. Order disimpan sebagai pending
+// sampai admin memastikan dana masuk, lalu key dikirim & diaktifkan pembeli.
+function submitPaymentProof() {
+  if (!activePackage || !pendingOrder || !activeOrderCode) return;
 
   const order = {
-    id: Date.now().toString(36),
-    key,
+    code: activeOrderCode,
+    packageIndex: PACKAGES.indexOf(activePackage),
     dur: activePackage.dur,
     price: activePackage.price,
     nick: pendingOrder.nick,
     ffid: pendingOrder.ffid,
     wa: pendingOrder.wa,
     at: Date.now(),
+    status: "pending",
   };
-  addOrder(order);
-  renderKeyList();
+  addPending(order);
 
   const msg = [
     `Halo ${CONFIG.brand}, saya sudah BAYAR via QRIS:`,
     "",
-    `Paket: ${activePackage.dur}`,
-    `Harga: ${rupiah(activePackage.price)}`,
-    `Key: ${key}`,
-    `ID FF: ${pendingOrder.ffid}`,
-    `Nickname: ${pendingOrder.nick}`,
-    `WA: ${pendingOrder.wa}`,
+    `Kode order: ${order.code}`,
+    `Paket: ${order.dur}`,
+    `Harga: ${rupiah(order.price)}`,
+    `ID FF: ${order.ffid}`,
+    `Nickname: ${order.nick}`,
+    `WA: ${order.wa}`,
     "",
-    "Saya lampirkan bukti pembayaran. Mohon diaktivasi ya, terima kasih!",
+    "Saya lampirkan bukti pembayaran. Mohon cek dana masuk dan kirim key saya. Terima kasih!",
   ].join("\n");
 
-  $("#order-key").textContent = key;
-  $("#order-wa").href = waLink(msg);
+  $("#pending-code").textContent = order.code;
+  $("#pending-status").textContent = "menunggu dana masuk";
+  $("#pending-wa").href = waLink(msg);
+  $("#pending-status-link").href = `status.html?code=${encodeURIComponent(order.code)}`;
   $("#order-pay").hidden = true;
-  $("#order-success").hidden = false;
-  toast("Order dibuat. Key kamu sudah siap.", "ok");
+  $("#order-pending").hidden = false;
+  $("#order-pending").scrollIntoView({ block: "nearest" });
+  toast("Order dibuat. Menunggu konfirmasi pembayaran.", "ok");
   pendingOrder = null;
+}
+
+// Key dari admin dimasukkan pembeli untuk diaktifkan di perangkatnya.
+function activateKey(raw, input) {
+  if (!window.JeyKeys) return;
+
+  const parsed = window.JeyKeys.parse(raw);
+  if (!parsed.valid) return toast(parsed.reason, "err");
+
+  const pkg = PACKAGES[parsed.packageIndex];
+  if (!pkg) return toast("Paket pada key tidak dikenali.", "err");
+  if (getOrders().some((o) => o.key === parsed.formatted)) {
+    return toast("Key ini sudah pernah diaktifkan di perangkat ini.", "err");
+  }
+
+  const pending = findPending(activeOrderCode) || getPending()[0] || {};
+  const meta = getRegistry()[parsed.formatted] || {};
+
+  addOrder({
+    id: Date.now().toString(36),
+    key: parsed.formatted,
+    dur: pkg.dur,
+    price: pkg.price,
+    nick: pending.nick || "",
+    ffid: pending.ffid || "",
+    wa: pending.wa || "",
+    code: pending.code || "",
+    name: meta.name || "",
+    maxDevices: parsed.maxDevices,
+    at: Date.now(),
+  });
+
+  if (pending.code) {
+    updatePending(pending.code, { status: "claimed", claimedAt: Date.now(), key: parsed.formatted });
+  }
+
+  activeKey = parsed.formatted;
+  renderKeyList();
+  if (input) input.value = "";
+
+  const msg = [
+    `Halo ${CONFIG.brand}, key saya sudah aktif:`,
+    "",
+    `Key: ${parsed.formatted}`,
+    `Paket: ${pkg.dur}`,
+    pending.code ? `Kode order: ${pending.code}` : null,
+    "Mohon diproses ya, terima kasih!",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const modalOpen = $("#order-modal") && !$("#order-modal").hidden;
+  if (modalOpen) {
+    $("#order-key").textContent = parsed.formatted;
+    $("#order-wa").href = waLink(msg);
+    $("#order-status").href = `status.html?key=${encodeURIComponent(parsed.formatted)}`;
+    $("#order-pending").hidden = true;
+    $("#order-success").hidden = false;
+  } else {
+    const box = $("#activate-result");
+    if (box) {
+      box.hidden = false;
+      box.className = "key-result ok";
+      box.innerHTML = `<strong>Key aktif ✓</strong>
+        <p>Paket <b>${escapeHtml(pkg.dur)}</b> · ${rupiah(pkg.price)}</p>
+        <p>Max device: <b>${parsed.maxDevices}</b>${
+          meta.name ? ` · Nama: <b>${escapeHtml(meta.name)}</b>` : ""
+        }</p>
+        <p class="key-code">${parsed.formatted}</p>`;
+    }
+  }
+  toast("Key berhasil diaktifkan.", "ok");
+}
+
+function claimKey(e) {
+  e.preventDefault();
+  activateKey($("#claim-key")?.value, $("#claim-key"));
+}
+
+function submitActivate(e) {
+  e.preventDefault();
+  activateKey($("#activate-key")?.value, $("#activate-key"));
 }
 
 /* ---------- key checker ---------- */
@@ -294,11 +476,18 @@ function checkKey(e) {
     return;
   }
 
-  box.className = "key-result ok";
+  const meta = getRegistry()[parsed.formatted] || {};
+  const expiresAt = parsed.createdAt + (pkg.days || 1) * 86400000;
+  const active = Date.now() < expiresAt;
+
+  box.className = `key-result ${active ? "ok" : "err"}`;
   box.innerHTML = `
-    <strong>Key valid ✓</strong>
+    <strong>${active ? "Key aktif ✓" : "Key kedaluwarsa ✕"}</strong>
     <p>Paket <b>${pkg.dur}</b> · ${rupiah(pkg.price)}</p>
-    <p class="key-code">${parsed.formatted}</p>`;
+    <p>Max device: <b>${parsed.maxDevices}</b>${meta.name ? ` · Nama: <b>${escapeHtml(meta.name)}</b>` : ""}</p>
+    <p>Dibuat ${fmtDate(parsed.createdAt)} · ${active ? `berlaku s/d ${fmtDate(expiresAt)}` : `berakhir ${fmtDate(expiresAt)}`}</p>
+    <p class="key-code">${parsed.formatted}</p>
+    <p><a class="status-link" href="status.html?key=${encodeURIComponent(parsed.formatted)}">Buka halaman status →</a></p>`;
 }
 
 /* ---------- buyer key list ---------- */
@@ -317,16 +506,14 @@ function renderKeyList() {
       (o) => `
     <div class="key-item">
       <div class="key-item-top">
-        <span class="key-pkg">${o.dur}</span>
-        <span class="key-date">${new Date(o.at).toLocaleDateString("id-ID", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        })}</span>
+        <span class="key-pkg">${o.dur}${o.maxDevices ? ` · max ${o.maxDevices}` : ""}</span>
+        <span class="key-date">${fmtDate(o.at)}</span>
       </div>
       <code>${o.key}</code>
+      ${o.name ? `<span class="key-name">${escapeHtml(o.name)}</span>` : ""}
       <div class="key-item-actions">
         <button type="button" data-copy="${o.key}">Copy</button>
+        <button type="button" data-status="${o.key}">Status</button>
         <button type="button" data-del="${o.id}">Hapus</button>
       </div>
     </div>`
@@ -338,6 +525,14 @@ function keyListClick(e) {
   const copyBtn = e.target.closest("[data-copy]");
   if (copyBtn) {
     copyText(copyBtn.dataset.copy, "Key dicopy.");
+    return;
+  }
+  const statusBtn = e.target.closest("[data-status]");
+  if (statusBtn) {
+    const input = $("#key-input");
+    if (input) input.value = statusBtn.dataset.status;
+    $("#key")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    $("#check-form")?.requestSubmit();
     return;
   }
   const delBtn = e.target.closest("[data-del]");
@@ -365,6 +560,8 @@ function openDev() {
   modal.hidden = false;
   document.body.style.overflow = "hidden";
   showDevState();
+  renderDevRegistry();
+  renderNameList();
   if (devAuthed()) $("#dev-pkg")?.focus();
   else $('#dev-login-form input[name="pin"]')?.focus();
 }
@@ -396,11 +593,95 @@ function submitDevGenerate(e) {
 
   const form = e.currentTarget;
   const pkgIndex = parseInt(form.pkg.value, 10) || 0;
+  // form.name adalah properti form, jadi ambil input lewat elements.
+  const name = (form.elements.namedItem("name")?.value || "").trim();
+  const maxDev = Math.max(1, Math.min(32, parseInt(form.maxdev.value, 10) || 1));
   const count = Math.max(1, Math.min(5000, parseInt(form.count.value, 10) || 1));
+  const keyin = form.keyin.value.trim();
 
-  const keys = Array.from({ length: count }, () => window.JeyKeys.generate(pkgIndex));
+  // Key input: daftarkan / perbarui metadata key yang sudah ada.
+  if (keyin) {
+    const parsed = window.JeyKeys.parse(keyin);
+    if (!parsed.valid) return toast(parsed.reason, "err");
+
+    registerKey(parsed.formatted, { name, pkg: parsed.packageIndex, maxDevices: parsed.maxDevices });
+    $("#dev-output").value = parsed.formatted;
+    renderDevRegistry();
+    renderNameList();
+    toast("Key input berhasil didaftarkan.", "ok");
+    return;
+  }
+
+  const keys = Array.from({ length: count }, () => window.JeyKeys.generate(pkgIndex, maxDev));
+  const reg = getRegistry();
+  keys.forEach((key) => {
+    reg[key] = { name, pkg: pkgIndex, maxDevices: maxDev, at: Date.now() };
+  });
+  saveRegistry(reg);
+
   $("#dev-output").value = keys.join("\n");
-  toast(`${count} key berhasil dibuat.`, "ok");
+  renderDevRegistry();
+  renderNameList();
+  toast(`${count} key dibuat${name ? ` untuk ${name}` : ""}.`, "ok");
+}
+
+function renderNameList() {
+  const dl = $("#dev-name-list");
+  if (!dl) return;
+  dl.innerHTML = registryNames()
+    .map((name) => `<option value="${escapeHtml(name)}"></option>`)
+    .join("");
+}
+
+function renderDevRegistry() {
+  const wrap = $("#dev-reg-list");
+  if (!wrap) return;
+
+  const entries = Object.entries(getRegistry()).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
+  const count = $("#dev-reg-count");
+  if (count) count.textContent = entries.length;
+
+  if (!entries.length) {
+    wrap.innerHTML = `<p class="empty">Belum ada key terdaftar. Generate key dulu.</p>`;
+    return;
+  }
+
+  wrap.innerHTML = entries
+    .slice(0, 200)
+    .map(([key, meta]) => {
+      const pkg = PACKAGES[meta.pkg] || PACKAGES[0];
+      return `
+    <div class="key-item">
+      <div class="key-item-top">
+        <span class="key-pkg">${pkg.dur} · max ${meta.maxDevices || 1}</span>
+        <span class="key-date">${fmtDate(meta.at)}</span>
+      </div>
+      <code>${key}</code>
+      ${meta.name ? `<span class="key-name">${escapeHtml(meta.name)}</span>` : ""}
+      <div class="key-item-actions">
+        <button type="button" data-reg-copy="${key}">Copy</button>
+        <button type="button" data-reg-del="${key}">Hapus</button>
+      </div>
+    </div>`;
+    })
+    .join("");
+}
+
+function devRegistryClick(e) {
+  const copyBtn = e.target.closest("[data-reg-copy]");
+  if (copyBtn) {
+    copyText(copyBtn.dataset.regCopy, "Key dicopy.");
+    return;
+  }
+  const delBtn = e.target.closest("[data-reg-del]");
+  if (delBtn) {
+    const reg = getRegistry();
+    delete reg[delBtn.dataset.regDel];
+    saveRegistry(reg);
+    renderDevRegistry();
+    renderNameList();
+    toast("Key dihapus dari daftar.");
+  }
 }
 
 function logoutDev() {
@@ -449,10 +730,16 @@ function setupMisc() {
   $("#order-copy")?.addEventListener("click", () => copyText(activeKey, "Key dicopy."));
 
   // QRIS payment step
-  $("#pay-done")?.addEventListener("click", completePayment);
+  $("#pay-done")?.addEventListener("click", submitPaymentProof);
   $("#pay-back")?.addEventListener("click", () => {
     $("#order-pay").hidden = true;
     $("#order-form").hidden = false;
+  });
+  $("#order-status")?.addEventListener("click", (e) => {
+    if (!activeKey) {
+      e.preventDefault();
+      toast("Aktifkan key dulu untuk membuka status.", "err");
+    }
   });
   const qrisImg = $("#qris-img");
   qrisImg?.addEventListener("error", () => {
@@ -516,6 +803,19 @@ document.addEventListener("DOMContentLoaded", () => {
   );
   $("#dev-download")?.addEventListener("click", downloadKeys);
   $("#dev-logout")?.addEventListener("click", logoutDev);
+  $("#dev-reg-list")?.addEventListener("click", devRegistryClick);
+
+  // klaim key dari admin
+  $("#claim-form")?.addEventListener("submit", claimKey);
+  $("#activate-form")?.addEventListener("submit", submitActivate);
+  $("#pending-done")?.addEventListener("click", closeOrder);
+
+  // link status order
+  const pendingCode = $("#pending-code");
+  if (pendingCode) {
+    const link = $("#pending-status-link");
+    if (link) link.href = `status.html?code=${encodeURIComponent(pendingCode.textContent)}`;
+  }
 });
 
 /* ---------- reseller form ---------- */

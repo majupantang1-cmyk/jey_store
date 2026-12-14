@@ -16,7 +16,8 @@
   // Ganti string ini kalau mau, tapi key lama jadi tidak valid.
   const SECRET = "JEY-STORE-SIGNER-2026-KAKU";
 
-  const PAYLOAD_LEN = 11; // 1 paket + 5 waktu + 5 nonce
+  // Format v2: 1 paket + 5 waktu + 1 max device + 4 nonce = 11
+  const PAYLOAD_LEN = 11;
   const CHECK_LEN = 5;
   const RAW_LEN = PAYLOAD_LEN + CHECK_LEN; // 16
   const CHECK_SPACE = 32 ** CHECK_LEN;
@@ -67,12 +68,13 @@
     return String(key || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   }
 
-  function generate(packageIndex) {
+  function generate(packageIndex, maxDevices = 1) {
     const pkg = ALPHABET[packageIndex % 32];
     const days = Math.floor(Date.now() / 86400000) % 32 ** 5;
     const time = encodeNum(days, 5);
-    const nonce = randomChars(5);
-    const payload = pkg + time + nonce;
+    const dev = ALPHABET[Math.max(0, Math.min(31, (parseInt(maxDevices, 10) || 1) - 1))];
+    const nonce = randomChars(4);
+    const payload = pkg + time + dev + nonce;
     return format(payload + checkChars(payload));
   }
 
@@ -99,7 +101,9 @@
     return {
       valid: true,
       packageIndex: ALPHABET.indexOf(payload[0]),
-      nonce: payload.slice(6),
+      maxDevices: ALPHABET.indexOf(payload[6]) + 1,
+      nonce: payload.slice(7),
+      createdAt: decodeNum(payload.slice(1, 6)) * 86400000,
       raw,
       formatted: format(raw),
     };

@@ -1,7 +1,8 @@
 # Deploy JEY STORE ke GitHub Pages
 
 Website ini siap di-online-kan. Folder `website/` dijadikan root repo GitHub,
-lalu GitHub Pages otomatis deploy lewat workflow di `.github/workflows/pages.yml`.
+lalu GitHub Pages deploy langsung dari branch `main` (Settings → Pages →
+Deploy from a branch → `main` / `/ (root)`). File `.nojekyll` sudah disertakan.
 
 ## Langkah
 
@@ -18,8 +19,8 @@ git push -u origin main
 ```
 
 3. Buka repo di GitHub → **Settings** → **Pages** → bagian **Build and deployment**
-   → Source: **GitHub Actions**.
-4. Tunggu workflow "Deploy JEY STORE to GitHub Pages" selesai (tab Actions).
+   → Source: **Deploy from a branch** → Branch: `main` → Folder: `/ (root)` → Save.
+4. Tunggu build GitHub Pages selesai (biasanya 1–2 menit).
 5. Alamat https:// website kamu:
 
 ```
@@ -39,7 +40,14 @@ Kalau mau `https://store.jeyclient.dev`:
 
 - Tidak ada backend: key dibuat di browser. Untuk produksi serius, pindahkan
   pembuatan & aktivasi key ke server.
+- Konfirmasi pembayaran masih **manual**: pembeli bayar QRIS, kirim bukti ke
+  WhatsApp, admin cek dana masuk lalu kirim key. Key diaktifkan pembeli di
+  halaman utama (bagian Key) atau dicek di `status.html`.
+  Untuk konfirmasi otomatis perlu payment gateway (Midtrans/Xendit/Tripay)
+  plus backend/server.
 - Nomor WhatsApp ada di `assets/script.js` (`CONFIG.waNumber`).
 - PIN panel developer ada di `assets/script.js` (`CONFIG.devPin`).
 - QRIS pembayaran pakai gambar `assets/qris.png` (ganti kalau QRIS berubah).
   Nama merchant & NMID ada di `CONFIG.qris` di `assets/script.js`.
+- Daftar nama key & metadata disimpan di `localStorage` perangkat developer
+  (`jey_registry_v1`), bukan di server.

@@ -1281,3 +1281,179 @@ html { color-scheme: dark; }
   color: var(--muted);
   margin: 0;
 }
+
+/* =========================================================
+   PAYMENT PENDING / CLAIM / STATUS
+   ========================================================= */
+.pay-unique {
+  text-align: center;
+  margin: -6px 0 0;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+
+.order-pending {
+  display: grid;
+  gap: 14px;
+}
+
+.pending-badge {
+  margin: 0;
+  text-align: center;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--brand-2);
+}
+
+.pending-status {
+  margin: 0;
+  text-align: center;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.pending-status b { color: var(--text); }
+
+.claim-box {
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--line-strong);
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.claim-box .form-sub { margin: 0 0 10px; }
+
+.claim-box form {
+  display: flex;
+  gap: 8px;
+}
+
+.claim-box input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.claim-box .btn { flex: none; padding-inline: 18px; }
+
+.status-link {
+  display: block;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.status-link:hover { color: var(--text); }
+
+.field-hint {
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: var(--muted-2);
+}
+
+.key-name {
+  font-size: 0.78rem;
+  color: var(--accent);
+}
+
+.dev-registry {
+  margin-top: 22px;
+  display: grid;
+  gap: 12px;
+}
+
+.dev-registry h4 { margin: 0; font-size: 0.95rem; }
+
+/* ---------- status page ---------- */
+.status-page {
+  padding-block: 40px 80px;
+  display: grid;
+  gap: 20px;
+  max-width: 780px;
+}
+
+.status-head { text-align: center; }
+.status-head h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); }
+.status-head .hero-sub { margin-inline: auto; }
+
+.status-card {
+  padding: 26px;
+  display: grid;
+  gap: 16px;
+}
+
+.status-card h3 { margin: 0; font-size: 1.1rem; }
+
+.status-result {
+  padding: 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: rgba(0, 0, 0, 0.25);
+  font-size: 0.88rem;
+  display: grid;
+  gap: 6px;
+}
+
+.status-result p { margin: 0; color: var(--muted); }
+.status-result strong { font-family: var(--font-display); }
+.status-result.ok { border-color: rgba(53, 224, 138, 0.45); }
+.status-result.ok strong { color: var(--ok); }
+.status-result.err { border-color: rgba(255, 77, 109, 0.5); }
+.status-result.err strong { color: var(--brand); }
+.status-result .btn { margin-top: 6px; }
+
+.status-list { display: grid; gap: 10px; }
+
+.status-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.status-item:hover { border-color: var(--brand); }
+
+.status-item span:first-child { display: grid; gap: 2px; }
+.status-item b { font-family: var(--font-display); font-size: 0.88rem; }
+.status-item small { font-size: 0.72rem; color: var(--muted-2); }
+
+.status-badge {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 138, 61, 0.45);
+  color: var(--brand-2);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.status-badge.done {
+  border-color: rgba(53, 224, 138, 0.45);
+  color: var(--ok);
+}
+
+.status-note { text-align: center; }
+.status-note a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+
+.key-activate { grid-column: 1 / -1; }
+.key-activate .key-row { max-width: 560px; }
+
+@media (max-width: 620px) {
+  .claim-box form { flex-direction: column; }
+  .claim-box .btn { width: 100%; }
+}
